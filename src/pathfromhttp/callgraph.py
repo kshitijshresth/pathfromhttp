@@ -1,9 +1,11 @@
 import ast
 import builtins
+import hashlib
 from collections import defaultdict
 from pathlib import Path
 
 from pathfromhttp.entrypoints import iter_py_files, module_name, parse_source
+from pathfromhttp.normalize import normalize
 
 BUILTIN_NAMES = set(dir(builtins))
 BUILTIN_METHODS = set()
@@ -23,6 +25,7 @@ class CallGraph:
         self.extra_entries = set()
         self.skipped_files = []
         self.spans = {}
+        self.identities = {}
 
     def to_dict(self):
         def calls(d):
@@ -40,6 +43,7 @@ class CallGraph:
             "extra_entry_points": sorted(self.extra_entries),
             "skipped_files": self.skipped_files,
             "spans": dict(sorted(self.spans.items())),
+            "identities": dict(sorted(self.identities.items())),
         }
 
 
@@ -681,6 +685,28 @@ class _Builder:
         g.approx[fq] = ctx.approx
         g.unresolved[fq] = ctx.unresolved
         g.ambiguous[fq] = ctx.ambiguous
+
+        # Compute structural identity
+        function_id = hashlib.sha256(f"{mi.path}:{fq}".encode()).hexdigest()
+        try:
+            source = mi.path.parent.read_text(encoding="utf-8")
+            normalized = normalize(source, node)
+            # Build signature string (async/def, decorators, parameters) - NOT the name
+            # This allows detecting renames based on body structure
+            is_async = isinstance(node, ast.AsyncFunctionDef)
+            sig_parts = []
+            sig_parts.append("async" if is_async else "def")
+            # Add decorators in order
+            for dec in node.decorator_list:
+                sig_parts.append(ast.unparse(dec))
+            # Add parameters
+            sig_parts.append(ast.unparse(node.args))
+            signature_str = "|".join(sig_parts)
+            content_hash = hashlib.sha256((normalized + signature_str).encode()).hexdigest()
+        except Exception:
+            # If normalization fails, use a hash of the location as fallback
+            content_hash = hashlib.sha256(f"{mi.path}:{node.lineno}".encode()).hexdigest()
+        g.identities[fq] = {"function_id": function_id, "content_hash": content_hash}
 
     def run(self):
         self.load()

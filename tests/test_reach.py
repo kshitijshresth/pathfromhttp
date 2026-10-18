@@ -215,3 +215,69 @@ def test_entrypoints_command_includes_dependency_entries(tmp_path, capsys):
     assert main(["entrypoints", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert json.loads(out) == ["app.dep", "app.v"]
+
+
+def test_diff_hash_collision_no_false_rename(tmp_path, capsys):
+    """Test that same-content functions don't get falsely matched as renames."""
+    # Before: two functions with identical bodies
+    write(tmp_path, {"app.py": (
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "def get_user(id):\n    return db.find(id)\n"
+        "def get_order(id):\n    return db.find(id)\n"
+        "@app.route('/user')\n"
+        "def user_route(): return get_user(1)\n"
+        "@app.route('/order')\n"
+        "def order_route(): return get_order(2)\n"
+    )})
+    assert main(["reach", "analyze", str(tmp_path), "--save", "before"]) == 0
+
+    # After: delete get_order, keep get_user unchanged
+    write(tmp_path, {"app.py": (
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "def get_user(id):\n    return db.find(id)\n"
+        "@app.route('/user')\n"
+        "def user_route(): return get_user(1)\n"
+        "@app.route('/order')\n"
+        "def order_route(): return get_user(1)\n"
+    )})
+    assert main(["reach", "analyze", str(tmp_path), "--save", "after"]) == 0
+
+    assert main(["reach", "diff", str(tmp_path), "before", "after"]) == 0
+    out = capsys.readouterr().out
+    # Should show REMOVED for get_order, UNCHANGED for get_user
+    # Should NOT show a rename between them
+    assert "[REMOVED] app.get_order" in out
+    assert "[UNCHANGED] app.get_user" in out
+    assert "RENAMED_OR_MOVED" not in out
+
+
+def test_diff_reachability_changed_label(tmp_path, capsys):
+    """Test that content-stable but reachability-changing functions get REACHABILITY_CHANGED label."""
+    # Before: function is reachable
+    write(tmp_path, {"app.py": (
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "def helper(): return 1\n"
+        "@app.route('/x')\n"
+        "def index(): return helper()\n"
+    )})
+    assert main(["reach", "analyze", str(tmp_path), "--save", "before"]) == 0
+
+    # After: helper is no longer called (content unchanged)
+    write(tmp_path, {"app.py": (
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "def helper(): return 1\n"
+        "@app.route('/x')\n"
+        "def index(): return 42\n"
+    )})
+    assert main(["reach", "analyze", str(tmp_path), "--save", "after"]) == 0
+
+    assert main(["reach", "diff", str(tmp_path), "before", "after"]) == 0
+    out = capsys.readouterr().out
+    # Should show REACHABILITY_CHANGED, not UNCHANGED
+    assert "[REACHABILITY_CHANGED] app.helper" in out
+    assert "(reachability: REACHABLE -> NOT_REACHABLE)" in out
+    assert "[UNCHANGED] app.helper" not in out

@@ -24,6 +24,26 @@ pathfromhttp callgraph <repo>
 
 `--target` takes a qualified name such as `app.models.User.verify_password`. A unique suffix such as `verify_password` also works. Add `--json` to `check` for machine-readable output.
 
+### Git-history-aware analysis
+
+```
+pathfromhttp reach analyze <repo> --save <name>
+pathfromhttp reach diff <repo> <snapshot_a> <snapshot_b>
+```
+
+`reach analyze` saves a snapshot of the call graph and entry points to `.reach/<name>/graph.json`. `reach diff` compares two snapshots and reports changes: UNCHANGED, CONTENT_CHANGED, RENAMED_OR_MOVED, ADDED, REMOVED, REACHABILITY_CHANGED, or AMBIGUOUS_MATCH (when multiple functions share the same content hash). It uses structural identity (content hashes) to detect renames and moves across Git history.
+
+Example:
+
+```
+$ pathfromhttp reach diff myrepo v1.0 v1.1
+[REMOVED] app.get_order
+[UNCHANGED] app.get_user
+[REACHABILITY_CHANGED] app.helper (reachability: REACHABLE -> NOT_REACHABLE)
+[CONTENT_CHANGED] app.index
+[RENAMED_OR_MOVED (now: api.fetch)] app.data_fetch
+```
+
 Example:
 
 ```

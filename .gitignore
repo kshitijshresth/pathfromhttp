@@ -1,4 +1,12 @@
 __pycache__/
+*.pyc
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .venv/
+.reach/
+.DS_Store
+*.log
+.env
+log.md
