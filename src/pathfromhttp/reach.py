@@ -3,6 +3,7 @@ from pathlib import Path
 
 from pathfromhttp.callgraph import build_call_graph
 from pathfromhttp.entrypoints import find_entry_points
+from pathfromhttp.auth import entry_auth_levels
 
 
 class TargetError(Exception):
@@ -75,6 +76,7 @@ def analyze(root):
         "unresolved": _sites(graph, visited_loose, graph.unresolved),
         "ambiguous": _sites(graph, visited_loose, graph.ambiguous),
         "skipped_files": graph.skipped_files,
+        "entry_auth": entry_auth_levels(root, entries),
     }
 
 
@@ -142,6 +144,7 @@ def verdict_for(analysis, target):
         "unresolved": _sites(graph, final_visited, graph.unresolved),
         "ambiguous": _sites(graph, final_visited, graph.ambiguous),
         "approx_hops": approx_hops,
+        "auth_level": analysis.get("entry_auth", {}).get(path[0]) if path else None,
         "skipped_files": skipped_files,
     }
 
@@ -155,6 +158,8 @@ def check_reachability(root, target):
 def render_text(result):
     lines = [f"Verdict: {result['verdict']}"]
     lines.append(f"Target: {result['target']} ({result['target_location']})")
+    if result.get("auth_level"):
+        lines.append(f"Entry auth: {result['auth_level']}")
     if result["reason"]:
         lines.append(f"Reason: {result['reason']}")
     if result["path"]:
