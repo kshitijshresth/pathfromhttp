@@ -195,6 +195,11 @@ def entry_points_in_file(tree, mod, class_index=None):
                     found.add(f"{mod}.{prefix}{child.name}")
                 if prefix and child.name.startswith("validate_"):
                     found.add(f"{mod}.{prefix}{child.name}")
+                if prefix and (
+                    child.name.startswith("resolve_")
+                    or child.name in ("mutate", "perform_mutation")
+                ):
+                    found.add(f"{mod}.{prefix}{child.name}")
                 visit(child, f"{prefix}{child.name}.")
             else:
                 visit(child, prefix)

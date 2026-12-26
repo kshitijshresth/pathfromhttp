@@ -20,7 +20,15 @@ python -m pip install -e .
 pathfromhttp check <repo> --target <function>
 pathfromhttp entrypoints <repo>
 pathfromhttp callgraph <repo>
+pathfromhttp triage <repo> <sarif-file>
+pathfromhttp premises <repo>
+pathfromhttp guard <repo> <watchlist.json> [--base <snapshot>]
+pathfromhttp bench benchmarks/golden.json
 ```
+
+`check` also reports the entry auth level of the path: `admin`, `authenticated`, or `no auth signal` (no decorator, permission class or dependency was found; global middleware is not seen, so this is not proof a route is public).
+
+`triage` gives a reachability verdict per finding in a SARIF file. `premises` groups the unresolved calls that block NOT_REACHABLE verdicts into ranked closed questions; answering them in order removes blocker groups. `guard` alerts when a watched function (for example one implicated in a past finding) is reachable, newly reachable since a base snapshot, or reachable with weaker auth than required, and exits non-zero for CI.
 
 `--target` takes a qualified name such as `app.models.User.verify_password`. A unique suffix such as `verify_password` also works. Add `--json` to `check` for machine-readable output.
 
@@ -71,7 +79,7 @@ Exit codes for `check`: 0 NOT_REACHABLE, 1 REACHABLE or LIKELY_REACHABLE, 2 UNKN
 
 ## What it recognizes
 
-Entry points (Python, Flask, FastAPI and Django families):
+Entry points (Python, Flask and FastAPI families):
 
 - Flask: `@app.route`, `@bp.route`, and `get`/`post`/`put`/`delete`/`patch` shortcuts on Flask or Blueprint objects
 - Flask: `add_url_rule`, including `view_func=Cls.as_view(...)`
@@ -82,18 +90,27 @@ Entry points (Python, Flask, FastAPI and Django families):
 - FastAPI: `@app.middleware` and `@app.exception_handler` for middleware and exception handlers
 - FastAPI: `Depends` and `Security` dependency injection (functions and classes passed as dependencies become entry points)
 - FastAPI: route registration calls like `app.add_api_route`, `router.add_api_websocket_route`, and constructor calls like `APIRoute`, `WebSocketRoute`
-- FastAPI: class-based views, where route decorators sit on methods inside a class
-- Django: `path`, `re_path` and `url` view references, `View.as_view()` including wrappers such as `login_required(...)`, DRF `router.register(...)` viewsets, and `@api_view` / `@action`
 
 Call graph: imports (absolute, relative, aliased, re-exported), methods and `self` calls, inheritance and overrides, `super()`, constructors, local and module-level instances, decorators and the functions they wrap, functions passed as callbacks. Test directories and test files are skipped.
 
 ## Evaluation
 
-Checked against 13 hand-verified targets in three open-source Flask apps (the Flask tutorial app, microblog, Flasky): 12 gave the correct answer (REACHABLE, LIKELY_REACHABLE or NOT_REACHABLE as appropriate), 1 returned UNKNOWN because its search path contains a genuinely dynamic call, and none were confidently wrong. Also checked against the FastAPI full-stack template: dependency injection and route registration were correctly recognized. This is a small sample and says little about other codebases.
+`pathfromhttp bench benchmarks/golden.json` clones six real codebases and scores hand-verified targets. It exits non-zero if any verdict is confidently wrong.
+
+| repo | functions | entry points | reachable | unknown | time |
+|---|---|---|---|---|---|
+| microblog (Flask) | 118 | 37 | 58 | 47 | 0.3s |
+| flasky (Flask) | 137 | 54 | 72 | 51 | 0.3s |
+| Mealie (FastAPI) | 1,976 | 348 | 718 | 624 | 6.3s |
+| Paperless-ngx (Django/DRF) | 1,606 | 141 | 492 | 589 | 5.9s |
+| Wagtail (Django) | 5,573 | 172 | 851 | 2,484 | 12.2s |
+| Saleor (Django/GraphQL) | 7,250 | 1,326 | 4,012 | 2,509 | 39.1s |
+
+14 hand-verified targets: 14 correct, 0 abstentions, 0 confidently wrong. Unknown is reported honestly where dynamic calls block a proof; it is not counted as correct. This is still a small target set, and entry-point recall is not measured against ground truth.
 
 ## Limitations
 
-- Python and the Flask, FastAPI and Django families only.
+- Python only. Flask, FastAPI, Django/DRF and GraphQL resolver entry points are supported; other frameworks are not.
 - Static analysis only: routes registered at runtime, configuration, feature flags and reverse-proxy rules are not seen.
 - Calls through variables, reflection (`getattr`) and registries cannot be resolved and produce UNKNOWN when they are on the searched paths.
 - Dispatch that goes through data rather than calls (task queues referenced by name, signals, ORM event listeners) is not modeled.

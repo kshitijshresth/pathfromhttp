@@ -5,9 +5,21 @@
       "path": ".repos/microblog",
       "url": "https://github.com/miguelgrinberg/microblog",
       "targets": [
-        {"target": "app.api.tokens.get_token", "expected": "REACHABLE", "note": "flask route"},
-        {"target": "app.api.auth.verify_password", "expected": "REACHABLE", "note": "HTTPAuth verify_password callback"},
-        {"target": "app.auth.forms.RegistrationForm.validate_email", "expected": "REACHABLE", "note": "WTForms field validator"}
+        {
+          "target": "app.api.tokens.get_token",
+          "expected": "REACHABLE",
+          "note": "flask route"
+        },
+        {
+          "target": "app.api.auth.verify_password",
+          "expected": "REACHABLE",
+          "note": "HTTPAuth verify_password callback"
+        },
+        {
+          "target": "app.auth.forms.RegistrationForm.validate_email",
+          "expected": "REACHABLE",
+          "note": "WTForms field validator"
+        }
       ]
     },
     {
@@ -15,9 +27,21 @@
       "path": ".repos/flasky",
       "url": "https://github.com/miguelgrinberg/flasky",
       "targets": [
-        {"target": "app.api.comments.get_comment", "expected": "REACHABLE", "note": "flask route"},
-        {"target": "app.api.authentication.verify_password", "expected": "REACHABLE", "note": "HTTPAuth verify_password callback"},
-        {"target": "app.auth.forms.RegistrationForm.validate_email", "expected": "REACHABLE", "note": "WTForms field validator"}
+        {
+          "target": "app.api.comments.get_comment",
+          "expected": "REACHABLE",
+          "note": "flask route"
+        },
+        {
+          "target": "app.api.authentication.verify_password",
+          "expected": "REACHABLE",
+          "note": "HTTPAuth verify_password callback"
+        },
+        {
+          "target": "app.auth.forms.RegistrationForm.validate_email",
+          "expected": "REACHABLE",
+          "note": "WTForms field validator"
+        }
       ]
     },
     {
@@ -25,9 +49,21 @@
       "path": ".repos/mealie",
       "url": "https://github.com/mealie-recipes/mealie",
       "targets": [
-        {"target": "mealie.routes.admin.admin_about.AdminAboutController.get_app_statistics", "expected": "REACHABLE", "note": "class-based view route"},
-        {"target": "mealie.core.dependencies.dependencies.get_current_user", "expected": "REACHABLE", "note": "FastAPI Depends"},
-        {"target": "mealie.routes.auth.auth.get_token", "expected": "REACHABLE", "note": "fastapi route"}
+        {
+          "target": "mealie.routes.admin.admin_about.AdminAboutController.get_app_statistics",
+          "expected": "REACHABLE",
+          "note": "class-based view route"
+        },
+        {
+          "target": "mealie.core.dependencies.dependencies.get_current_user",
+          "expected": "REACHABLE",
+          "note": "FastAPI Depends"
+        },
+        {
+          "target": "mealie.routes.auth.auth.get_token",
+          "expected": "REACHABLE",
+          "note": "fastapi route"
+        }
       ]
     },
     {
@@ -36,9 +72,45 @@
       "url": "https://github.com/paperless-ngx/paperless-ngx",
       "subdir": "src",
       "targets": [
-        {"target": "documents.views.CorrespondentViewSet.list", "expected": "REACHABLE", "note": "DRF router viewset"},
-        {"target": "documents.views.serve_logo", "expected": "REACHABLE", "note": "django re_path function view"},
-        {"target": "documents.admin.DocumentAdmin.save_model", "expected": "REACHABLE", "note": "django admin callback"}
+        {
+          "target": "documents.views.CorrespondentViewSet.list",
+          "expected": "REACHABLE",
+          "note": "DRF router viewset"
+        },
+        {
+          "target": "documents.views.serve_logo",
+          "expected": "REACHABLE",
+          "note": "django re_path function view"
+        },
+        {
+          "target": "documents.admin.DocumentAdmin.save_model",
+          "expected": "REACHABLE",
+          "note": "django admin callback"
+        }
+      ]
+    },
+    {
+      "name": "wagtail",
+      "path": ".repos/wagtail",
+      "url": "https://github.com/wagtail/wagtail",
+      "targets": [
+        {
+          "target": "wagtail.admin.views.home.error_test",
+          "expected": "REACHABLE",
+          "note": "django path function view"
+        }
+      ]
+    },
+    {
+      "name": "saleor",
+      "path": ".repos/saleor",
+      "url": "https://github.com/saleor/saleor",
+      "targets": [
+        {
+          "target": "saleor.graphql.account.types.Address.resolve_country",
+          "expected": "REACHABLE",
+          "note": "graphql resolver"
+        }
       ]
     }
   ]
