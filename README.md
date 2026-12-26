@@ -71,7 +71,7 @@ Exit codes for `check`: 0 NOT_REACHABLE, 1 REACHABLE or LIKELY_REACHABLE, 2 UNKN
 
 ## What it recognizes
 
-Entry points (Python, Flask and FastAPI families):
+Entry points (Python, Flask, FastAPI and Django families):
 
 - Flask: `@app.route`, `@bp.route`, and `get`/`post`/`put`/`delete`/`patch` shortcuts on Flask or Blueprint objects
 - Flask: `add_url_rule`, including `view_func=Cls.as_view(...)`
@@ -82,6 +82,8 @@ Entry points (Python, Flask and FastAPI families):
 - FastAPI: `@app.middleware` and `@app.exception_handler` for middleware and exception handlers
 - FastAPI: `Depends` and `Security` dependency injection (functions and classes passed as dependencies become entry points)
 - FastAPI: route registration calls like `app.add_api_route`, `router.add_api_websocket_route`, and constructor calls like `APIRoute`, `WebSocketRoute`
+- FastAPI: class-based views, where route decorators sit on methods inside a class
+- Django: `path`, `re_path` and `url` view references, `View.as_view()` including wrappers such as `login_required(...)`, DRF `router.register(...)` viewsets, and `@api_view` / `@action`
 
 Call graph: imports (absolute, relative, aliased, re-exported), methods and `self` calls, inheritance and overrides, `super()`, constructors, local and module-level instances, decorators and the functions they wrap, functions passed as callbacks. Test directories and test files are skipped.
 
@@ -91,7 +93,7 @@ Checked against 13 hand-verified targets in three open-source Flask apps (the Fl
 
 ## Limitations
 
-- Python and the Flask and FastAPI families only. Django is not supported yet.
+- Python and the Flask, FastAPI and Django families only.
 - Static analysis only: routes registered at runtime, configuration, feature flags and reverse-proxy rules are not seen.
 - Calls through variables, reflection (`getattr`) and registries cannot be resolved and produce UNKNOWN when they are on the searched paths.
 - Dispatch that goes through data rather than calls (task queues referenced by name, signals, ORM event listeners) is not modeled.

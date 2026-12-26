@@ -231,3 +231,33 @@ def test_class_based_view_method_routes(tmp_path):
         "routes.AdminController.get_all",
         "routes.AdminController.upload",
     ]
+
+
+def test_django_urls_and_router(tmp_path):
+    write(tmp_path, "views.py", (
+        "class ItemViewSet:\n"
+        "    def list(self, request): return 1\n"
+        "    def create(self, request): return 2\n"
+        "    def helper(self): return 3\n"
+        "class PageView:\n"
+        "    def get(self, request): return 4\n"
+        "def health(request): return 5\n"
+    ))
+    write(tmp_path, "urls.py", (
+        "from django.urls import path, re_path\n"
+        "from django.contrib.auth.decorators import login_required\n"
+        "from rest_framework.routers import DefaultRouter\n"
+        "from views import ItemViewSet, PageView, health\n"
+        "router = DefaultRouter()\n"
+        "router.register(r'items', ItemViewSet)\n"
+        "urlpatterns = [\n"
+        "    path('health/', health),\n"
+        "    path('page/', login_required(PageView.as_view())),\n"
+        "]\n"
+    ))
+    assert find_entry_points(tmp_path) == [
+        "views.ItemViewSet.create",
+        "views.ItemViewSet.list",
+        "views.PageView.get",
+        "views.health",
+    ]

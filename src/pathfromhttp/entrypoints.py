@@ -18,6 +18,11 @@ HOOK_ATTRS = {
 }
 CLASS_METHOD_ATTRS = {"get", "post", "put", "delete", "patch", "head", "options"}
 FACTORIES = {"Flask", "Blueprint", "FastAPI", "APIRouter"}
+ROUTER_FACTORIES = {"DefaultRouter", "SimpleRouter"}
+URL_FUNCS = {"path", "re_path", "url"}
+VIEW_METHODS = CLASS_METHOD_ATTRS | {
+    "list", "create", "retrieve", "update", "partial_update", "destroy",
+}
 
 
 def module_name(root, path):
@@ -147,7 +152,7 @@ def _get_as_view_class(call):
     return None
 
 
-def entry_points_in_file(tree, mod):
+def entry_points_in_file(tree, mod, class_index=None):
     receivers = _known_receivers(tree)
     defined_funcs = {
         n.name for n in tree.body
@@ -182,6 +187,9 @@ def entry_points_in_file(tree, mod):
                 if any(_is_entry_decorator(d, receivers) for d in child.decorator_list):
                     found.add(f"{mod}.{prefix}{child.name}")
                 if any(_is_hook_decorator(d) for d in child.decorator_list):
+                    found.add(f"{mod}.{prefix}{child.name}")
+                if any(_decorator_name(d) in ("api_view", "action")
+                       for d in child.decorator_list):
                     found.add(f"{mod}.{prefix}{child.name}")
                 visit(child, f"{prefix}{child.name}.")
             else:
@@ -240,16 +248,154 @@ def entry_points_in_file(tree, mod):
                                     found.add(f"{mod}.{cls_name}.{m.name}")
                 elif vf in defined_funcs:
                     found.add(f"{mod}.{vf}")
+    if class_index is None:
+        class_index = _class_index([(tree, mod)])
+    found |= _django_entries(tree, mod, class_index)
+    return found
+
+
+def _decorator_name(dec):
+    node = dec.func if isinstance(dec, ast.Call) else dec
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _import_map(tree, mod):
+    imports = {}
+    package = mod.rpartition(".")[0]
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                imports[a.asname or a.name.split(".")[0]] = (
+                    a.name if a.asname else a.name.split(".")[0]
+                )
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".") if package else []
+                parts = parts[: len(parts) - node.level + 1] if node.level > 1 else parts
+                base = ".".join(parts + ([base] if base else []))
+            for a in node.names:
+                if a.name == "*":
+                    continue
+                imports[a.asname or a.name] = f"{base}.{a.name}" if base else a.name
+    return imports
+
+
+def _resolve_expr(node, imports, mod):
+    if isinstance(node, ast.Name):
+        if node.id in imports:
+            return imports[node.id]
+        return f"{mod}.{node.id}"
+    if isinstance(node, ast.Attribute):
+        base = _resolve_expr(node.value, imports, mod)
+        return f"{base}.{node.attr}" if base else None
+    if isinstance(node, ast.Subscript):
+        return _resolve_expr(node.value, imports, mod)
+    return None
+
+
+def _class_index(parsed):
+    index = {}
+    for tree, mod in parsed:
+        imports = _import_map(tree, mod)
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                methods = {}
+                for m in node.body:
+                    if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        methods[m.name] = {_decorator_name(d) for d in m.decorator_list}
+                bases = []
+                for b in node.bases:
+                    q = _resolve_expr(b, imports, mod)
+                    if q:
+                        bases.append(q)
+                index[f"{mod}.{node.name}"] = {"methods": methods, "bases": bases}
+    return index
+
+
+def _view_method_entries(qual_class, class_index, seen=None):
+    seen = seen or set()
+    if qual_class in seen or qual_class not in class_index:
+        return set()
+    seen.add(qual_class)
+    info = class_index[qual_class]
+    out = {
+        f"{qual_class}.{name}"
+        for name, decs in info["methods"].items()
+        if name in VIEW_METHODS or "action" in decs
+    }
+    for base in info["bases"]:
+        out |= _view_method_entries(base, class_index, seen)
+    return out
+
+
+def _django_entries(tree, mod, class_index):
+    imports = _import_map(tree, mod)
+    routers = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Call)
+            and _factory_name(node.value) in ROUTER_FACTORIES
+        ):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    routers.add(t.id)
+    found = set()
+
+    def add_view(node):
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "as_view":
+                qual = _resolve_expr(node.func.value, imports, mod)
+                if qual:
+                    found.update(_view_method_entries(qual, class_index))
+            elif node.args:
+                add_view(node.args[0])
+            return
+        qual = _resolve_expr(node, imports, mod)
+        if not qual:
+            return
+        if qual in class_index:
+            found.update(_view_method_entries(qual, class_index))
+        else:
+            found.add(qual)
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fname = None
+        if isinstance(node.func, ast.Name):
+            fname = node.func.id
+        elif isinstance(node.func, ast.Attribute):
+            fname = node.func.attr
+        if fname in URL_FUNCS and len(node.args) >= 2:
+            add_view(node.args[1])
+        elif fname == "register" and isinstance(node.func, ast.Attribute):
+            recv = node.func.value
+            if (
+                isinstance(recv, ast.Name)
+                and (recv.id in routers or "router" in recv.id)
+                and len(node.args) >= 2
+            ):
+                add_view(node.args[1])
     return found
 
 
 def find_entry_points(root):
     root = Path(root)
-    found = set()
+    parsed = []
     for py in iter_py_files(root):
         try:
             tree = parse_source(py)
         except (SyntaxError, UnicodeDecodeError, ValueError):
             continue
-        found |= entry_points_in_file(tree, module_name(root, py))
+        parsed.append((tree, module_name(root, py)))
+    class_index = _class_index(parsed)
+    found = set()
+    for tree, mod in parsed:
+        found |= entry_points_in_file(tree, mod, class_index)
     return sorted(found)
