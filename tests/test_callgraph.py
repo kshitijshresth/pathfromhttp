@@ -420,3 +420,26 @@ def test_to_dict_includes_extra_entries_and_skipped_files(tmp_path):
     })
     assert g.to_dict()["extra_entry_points"] == ["a.dep"]
     assert g.to_dict()["skipped_files"] == ["bad.py"]
+
+
+def test_subscript_constructor(tmp_path):
+    g = write(tmp_path, {"app.py": (
+        "class Repo:\n"
+        "    def __init__(self, x): pass\n"
+        "def make():\n"
+        "    return Repo[int, str](1)\n"
+    )})
+    assert g.edges["app.make"] == {"app.Repo.__init__"}
+    assert not g.unresolved["app.make"]
+
+
+def test_cls_constructor(tmp_path):
+    g = write(tmp_path, {"app.py": (
+        "class Widget:\n"
+        "    def __init__(self, x): pass\n"
+        "    @classmethod\n"
+        "    def build(cls):\n"
+        "        return cls(1)\n"
+    )})
+    assert g.edges["app.Widget.build"] == {"app.Widget.__init__"}
+    assert not g.unresolved["app.Widget.build"]

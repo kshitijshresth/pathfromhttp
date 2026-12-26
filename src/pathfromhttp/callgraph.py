@@ -514,8 +514,26 @@ class _Builder:
             inner = f.value
             if isinstance(inner.func, ast.Name) and inner.func.id == "super":
                 return
+        if isinstance(f, ast.Subscript):
+            inner = f.value
+            e = None
+            if isinstance(inner, ast.Name):
+                e = self.lookup(ctx.mod, inner.id)
+            elif isinstance(inner, ast.Attribute):
+                chain = _flatten(inner)
+                if chain:
+                    e = self.dotted(ctx.mod, chain)
+            if e is not None and e[0] in ("class", "func", "instance"):
+                self.apply_entry(e, _text(inner), line, text, ctx)
+            elif e is None or e[0] not in ("external", "external_module", "extvar"):
+                ctx.unresolved.append((line, text))
+            return
         if isinstance(f, ast.Name):
             name = f.id
+            if ctx.cq and ctx.first and name == ctx.first:
+                targets, _ = self.method_targets(ctx.cq, "__init__")
+                ctx.edges |= targets
+                return
             if ctx.q in self.decorator_params and name in self.decorator_params[ctx.q]:
                 ctx.edges |= self.decorator_map[ctx.q]
                 return

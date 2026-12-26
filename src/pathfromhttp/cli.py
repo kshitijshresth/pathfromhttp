@@ -8,6 +8,7 @@ from pathfromhttp.entrypoints import find_entry_points
 from pathfromhttp.locate import locate
 from pathfromhttp.reach import TargetError, check_reachability, collect_entry_points, render_text, analyze
 from pathfromhttp.triage import triage, SarifError, render_triage_text
+from pathfromhttp.premises import premises, render_premises_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -36,6 +37,9 @@ def main(argv=None):
     t.add_argument("sarif")
     t.add_argument("--json", action="store_true")
     t.add_argument("--fail-on-reachable", action="store_true")
+    pr = sub.add_parser("premises", help="group UNKNOWN blockers into answerable questions")
+    pr.add_argument("repo")
+    pr.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -104,6 +108,10 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "premises":
+        result = premises(root)
+        print(json.dumps(result, indent=2) if args.json else render_premises_text(result))
+        return 0
     if args.cmd == "reach":
         if args.reach_cmd == "analyze":
             graph = build_call_graph(root)
