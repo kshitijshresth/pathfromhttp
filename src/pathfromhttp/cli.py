@@ -10,6 +10,7 @@ from pathfromhttp.reach import TargetError, check_reachability, collect_entry_po
 from pathfromhttp.triage import triage, SarifError, render_triage_text
 from pathfromhttp.premises import premises, render_premises_text
 from pathfromhttp.bench import run_bench, render_bench_text
+from pathfromhttp.guard import guard, render_guard_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -44,6 +45,11 @@ def main(argv=None):
     b = sub.add_parser("bench", help="score verdicts against a golden manifest")
     b.add_argument("manifest")
     b.add_argument("--json", action="store_true")
+    gd = sub.add_parser("guard", help="alert when watched functions become reachable")
+    gd.add_argument("repo")
+    gd.add_argument("watchlist")
+    gd.add_argument("--base", help="snapshot name to compare against")
+    gd.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -116,6 +122,14 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "guard":
+        try:
+            result = guard(root, args.watchlist, base=args.base)
+        except FileNotFoundError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 3
+        print(json.dumps(result, indent=2) if args.json else render_guard_text(result))
+        return 1 if result["alerts"] else 0
     if args.cmd == "premises":
         result = premises(root)
         print(json.dumps(result, indent=2) if args.json else render_premises_text(result))
