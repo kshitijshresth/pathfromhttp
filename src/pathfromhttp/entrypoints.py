@@ -184,6 +184,14 @@ def entry_points_in_file(tree, mod, class_index=None):
     def visit(node, prefix):
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.ClassDef):
+                if any(
+                    "register" in (_decorator_name(d) or "")
+                    and "view" in (_decorator_name(d) or "")
+                    for d in child.decorator_list
+                ):
+                    for m in child.body:
+                        if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            found.add(f"{mod}.{prefix}{child.name}.{m.name}")
                 visit(child, f"{prefix}{child.name}.")
             elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if any(_is_entry_decorator(d, receivers) for d in child.decorator_list):
@@ -408,7 +416,13 @@ def _django_entries(tree, mod, class_index):
         if not qual:
             return
         if qual in class_index:
-            found.update(_view_method_entries(qual, class_index))
+            entries = _view_method_entries(qual, class_index)
+            if not entries:
+                entries = {
+                    f"{qual}.{name}"
+                    for name in class_index[qual]["methods"]
+                }
+            found.update(entries)
         else:
             found.add(qual)
 

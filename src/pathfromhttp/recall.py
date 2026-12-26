@@ -51,7 +51,9 @@ def registration_sites(root):
                 if isinstance(func, ast.Name) and func.id in URL_FUNCS:
                     counts["django_url"] += 1
                 elif isinstance(func, ast.Attribute) and func.attr == "register":
-                    counts["router_register"] += 1
+                    recv = func.value
+                    if isinstance(recv, ast.Name) and "router" in recv.id:
+                        counts["router_register"] += 1
                 elif isinstance(func, ast.Attribute) and func.attr in (
                         "add_url_rule", "add_api_route"):
                     counts["route_registration_call"] += 1
