@@ -48,13 +48,18 @@ _QUESTIONS = {
 }
 
 
-def premises(root):
+def premises(root, answers=None):
+    answers = answers or {}
     analysis = analyze(root)
     graph = analysis["graph"]
     unknown_functions = sorted(set(graph.functions) - analysis["visited_loose"])
     groups = defaultdict(list)
+    answered_sites = 0
     for site in analysis["unresolved"]:
         kind, head = _classify(site["call"])
+        if answers.get(head) in ("external", True):
+            answered_sites += 1
+            continue
         groups[(kind, head)].append(site)
 
     questions = []
@@ -67,7 +72,8 @@ def premises(root):
             "locations": [s["location"] for s in sites[:5]],
             "blocked_functions": len(unknown_functions),
         })
-    if analysis["skipped_files"]:
+    skipped_answered = answers.get("unparsed-files") in ("external", True)
+    if analysis["skipped_files"] and not skipped_answered:
         questions.append({
             "kind": "unparsed-files",
             "call": None,
@@ -92,6 +98,12 @@ def premises(root):
         "ambiguous_sites": len(analysis["ambiguous"]),
         "skipped_files": len(analysis["skipped_files"]),
         "questions": questions,
+        "answered_sites": answered_sites,
+        "remaining_blockers": sum(len(v) for v in groups.values())
+        + (0 if skipped_answered else len(analysis["skipped_files"])),
+        "not_reachable_now": len(unknown_functions)
+        if not groups and (skipped_answered or not analysis["skipped_files"])
+        else 0,
     }
 
 
@@ -107,6 +119,12 @@ def render_premises_text(result):
         "when none remain, unknown functions become NOT_REACHABLE.",
         "",
     ]
+    if result.get("answered_sites"):
+        lines.insert(2, f"Answers removed {result['answered_sites']} blocker site(s); "
+                        f"{result['remaining_blockers']} remain.")
+    if result.get("not_reachable_now"):
+        lines.insert(2, f"All blockers answered: {result['not_reachable_now']} "
+                        f"unknown function(s) are now NOT_REACHABLE.")
     for i, q in enumerate(result["questions"], 1):
         lines.append(f"{i}. [{q['kind']}] {q['sites']} site(s)")
         lines.append(f"   {q['question']}")

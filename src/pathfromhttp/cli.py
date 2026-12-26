@@ -42,6 +42,7 @@ def main(argv=None):
     t.add_argument("--fail-on-reachable", action="store_true")
     pr = sub.add_parser("premises", help="group UNKNOWN blockers into answerable questions")
     pr.add_argument("repo")
+    pr.add_argument("--answers", help="JSON file mapping call heads to 'external'")
     pr.add_argument("--json", action="store_true")
     b = sub.add_parser("bench", help="score verdicts against a golden manifest")
     b.add_argument("manifest")
@@ -140,7 +141,8 @@ def main(argv=None):
         print(json.dumps(result, indent=2) if args.json else render_guard_text(result))
         return 1 if result["alerts"] else 0
     if args.cmd == "premises":
-        result = premises(root)
+        answers = json.loads(Path(args.answers).read_text()) if args.answers else None
+        result = premises(root, answers=answers)
         print(json.dumps(result, indent=2) if args.json else render_premises_text(result))
         return 0
     if args.cmd == "reach":
