@@ -9,6 +9,7 @@ from pathfromhttp.locate import locate
 from pathfromhttp.reach import TargetError, check_reachability, collect_entry_points, render_text, analyze
 from pathfromhttp.triage import triage, SarifError, render_triage_text
 from pathfromhttp.premises import premises, render_premises_text
+from pathfromhttp.bench import run_bench, render_bench_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -40,6 +41,9 @@ def main(argv=None):
     pr = sub.add_parser("premises", help="group UNKNOWN blockers into answerable questions")
     pr.add_argument("repo")
     pr.add_argument("--json", action="store_true")
+    b = sub.add_parser("bench", help="score verdicts against a golden manifest")
+    b.add_argument("manifest")
+    b.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -53,6 +57,10 @@ def main(argv=None):
     rd.add_argument("snapshot_b")
     args = p.parse_args(argv)
 
+    if args.cmd == "bench":
+        result = run_bench(args.manifest)
+        print(json.dumps(result, indent=2) if args.json else render_bench_text(result))
+        return 1 if result["totals"]["wrong"] or result["totals"]["missing"] else 0
     root = Path(args.repo)
     if not root.is_dir():
         print(f"error: not a directory: {args.repo}", file=sys.stderr)

@@ -15,6 +15,8 @@ HOOK_ATTRS = {
     "app_context_processor", "url_value_preprocessor", "url_defaults",
     "template_filter", "template_global", "template_test",
     "middleware", "exception_handler",
+    "verify_password", "verify_token", "get_password", "hash_password",
+    "get_user_roles", "error_handler",
 }
 CLASS_METHOD_ATTRS = {"get", "post", "put", "delete", "patch", "head", "options"}
 FACTORIES = {"Flask", "Blueprint", "FastAPI", "APIRouter"}
@@ -35,7 +37,7 @@ def module_name(root, path):
 def iter_py_files(root):
     for p in sorted(root.rglob("*.py")):
         dirs = p.relative_to(root).parts[:-1]
-        if any(d in SKIP_DIRS or d.endswith(".egg-info") for d in dirs):
+        if any(d in SKIP_DIRS or d.endswith(".egg-info") or d.startswith(".") for d in dirs):
             continue
         if any(d in ("tests", "test") for d in dirs):
             continue
@@ -191,6 +193,8 @@ def entry_points_in_file(tree, mod, class_index=None):
                 if any(_decorator_name(d) in ("api_view", "action")
                        for d in child.decorator_list):
                     found.add(f"{mod}.{prefix}{child.name}")
+                if prefix and child.name.startswith("validate_"):
+                    found.add(f"{mod}.{prefix}{child.name}")
                 visit(child, f"{prefix}{child.name}.")
             else:
                 visit(child, prefix)
@@ -251,6 +255,45 @@ def entry_points_in_file(tree, mod, class_index=None):
     if class_index is None:
         class_index = _class_index([(tree, mod)])
     found |= _django_entries(tree, mod, class_index)
+    found |= _admin_entries(tree, mod, class_index)
+    return found
+
+
+ADMIN_METHODS = {
+    "save_model", "delete_model", "delete_queryset", "save_formset",
+    "has_add_permission", "has_change_permission", "has_delete_permission",
+    "has_view_permission", "has_module_permission", "get_queryset",
+    "get_form", "get_readonly_fields", "get_list_display", "changelist_view",
+    "change_view", "add_view", "delete_view", "history_view",
+    "response_add", "response_change", "response_delete",
+}
+
+
+def _admin_entries(tree, mod, class_index):
+    imports = _import_map(tree, mod)
+    found = set()
+    admin_classes = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for d in node.decorator_list:
+                if _decorator_name(d) == "register":
+                    admin_classes.add(f"{mod}.{node.name}")
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "register"
+            and len(node.args) >= 2
+        ):
+            qual = _resolve_expr(node.args[1], imports, mod)
+            if qual in class_index:
+                admin_classes.add(qual)
+    for qual in admin_classes:
+        info = class_index.get(qual)
+        if not info:
+            continue
+        for name in info["methods"]:
+            if name in ADMIN_METHODS:
+                found.add(f"{qual}.{name}")
     return found
 
 
