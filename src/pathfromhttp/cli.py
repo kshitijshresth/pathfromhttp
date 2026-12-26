@@ -11,6 +11,7 @@ from pathfromhttp.triage import triage, SarifError, render_triage_text
 from pathfromhttp.premises import premises, render_premises_text
 from pathfromhttp.bench import run_bench, render_bench_text
 from pathfromhttp.guard import guard, render_guard_text
+from pathfromhttp.deps import deps, render_deps_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -50,6 +51,10 @@ def main(argv=None):
     gd.add_argument("watchlist")
     gd.add_argument("--base", help="snapshot name to compare against")
     gd.add_argument("--json", action="store_true")
+    dp = sub.add_parser("deps", help="reachability of calls to an external symbol")
+    dp.add_argument("repo")
+    dp.add_argument("symbol")
+    dp.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -122,6 +127,10 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "deps":
+        result = deps(root, args.symbol)
+        print(json.dumps(result, indent=2) if args.json else render_deps_text(result))
+        return 1 if any(s["verdict"] in ("REACHABLE", "LIKELY_REACHABLE") for s in result["sites"]) else 0
     if args.cmd == "guard":
         try:
             result = guard(root, args.watchlist, base=args.base)
