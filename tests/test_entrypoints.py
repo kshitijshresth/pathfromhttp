@@ -213,3 +213,21 @@ def test_middleware_and_exception_handler_hooks(tmp_path):
         "def helper(): return 1\n"
     ))
     assert find_entry_points(tmp_path) == ["app.eh", "app.ke", "app.mw"]
+
+
+def test_class_based_view_method_routes(tmp_path):
+    write(tmp_path, "routes.py", (
+        "from fastapi import APIRouter\n"
+        "router = APIRouter()\n"
+        "@controller(router)\n"
+        "class AdminController:\n"
+        "    @router.get('')\n"
+        "    def get_all(self): return 1\n"
+        "    @router.post('/upload')\n"
+        "    async def upload(self): return 2\n"
+        "    def helper(self): return 3\n"
+    ))
+    assert find_entry_points(tmp_path) == [
+        "routes.AdminController.get_all",
+        "routes.AdminController.upload",
+    ]

@@ -174,12 +174,20 @@ def entry_points_in_file(tree, mod):
         ):
             route_decorated_classes.add(node.args[0].id)
 
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if any(_is_entry_decorator(d, receivers) for d in node.decorator_list):
-                found.add(f"{mod}.{node.name}")
-            if any(_is_hook_decorator(d) for d in node.decorator_list):
-                found.add(f"{mod}.{node.name}")
+    def visit(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ClassDef):
+                visit(child, f"{prefix}{child.name}.")
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if any(_is_entry_decorator(d, receivers) for d in child.decorator_list):
+                    found.add(f"{mod}.{prefix}{child.name}")
+                if any(_is_hook_decorator(d) for d in child.decorator_list):
+                    found.add(f"{mod}.{prefix}{child.name}")
+                visit(child, f"{prefix}{child.name}.")
+            else:
+                visit(child, prefix)
+
+    visit(tree, "")
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Call)
