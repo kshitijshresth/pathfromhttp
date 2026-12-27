@@ -15,6 +15,7 @@ from pathfromhttp.deps import deps, render_deps_text
 from pathfromhttp.recall import recall, render_recall_text
 from pathfromhttp.cleanup import cleanup, render_cleanup_text
 from pathfromhttp.handoff import render_handoff_prompt
+from pathfromhttp.groups import group_targets, render_groups_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -66,6 +67,10 @@ def main(argv=None):
     cl = sub.add_parser("cleanup", help="declared packages never imported, and duplicates")
     cl.add_argument("repo")
     cl.add_argument("--json", action="store_true")
+    gr = sub.add_parser("group", help="group targets by shared entry point")
+    gr.add_argument("repo")
+    gr.add_argument("targets")
+    gr.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -138,6 +143,10 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "group":
+        result = group_targets(root, args.targets)
+        print(json.dumps(result, indent=2) if args.json else render_groups_text(result))
+        return 0
     if args.cmd == "cleanup":
         result = cleanup(root)
         print(json.dumps(result, indent=2) if args.json else render_cleanup_text(result))
