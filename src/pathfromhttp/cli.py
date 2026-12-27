@@ -14,6 +14,7 @@ from pathfromhttp.guard import guard, render_guard_text
 from pathfromhttp.deps import deps, render_deps_text
 from pathfromhttp.recall import recall, render_recall_text
 from pathfromhttp.cleanup import cleanup, render_cleanup_text
+from pathfromhttp.handoff import render_handoff_prompt
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -29,6 +30,7 @@ def main(argv=None):
     c.add_argument("repo")
     c.add_argument("--target", required=True)
     c.add_argument("--json", action="store_true", help="print machine-readable output")
+    c.add_argument("--prompt", action="store_true", help="print a fix prompt for a coding agent")
     e = sub.add_parser("entrypoints", help="list detected HTTP entry points")
     e.add_argument("repo")
     g = sub.add_parser("callgraph", help="dump the call graph as JSON")
@@ -293,7 +295,7 @@ def main(argv=None):
     except TargetError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 3
-    print(json.dumps(result, indent=2) if args.json else render_text(result))
+    print(json.dumps(result, indent=2) if args.json else render_handoff_prompt(result) if args.prompt else render_text(result))
     return EXIT_CODES[result["verdict"]]
 
 
