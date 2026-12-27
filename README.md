@@ -24,7 +24,14 @@ pathfromhttp triage <repo> <sarif-file>
 pathfromhttp premises <repo>
 pathfromhttp guard <repo> <watchlist.json> [--base <snapshot>]
 pathfromhttp bench benchmarks/golden.json
+pathfromhttp recall <repo>
+pathfromhttp cleanup <repo>
+pathfromhttp group <repo> <targets.json>
+pathfromhttp owner <repo> --target <function>
+pathfromhttp recheck <repo> <accepted.json>
 ```
+
+`recall` measures entry-point coverage against registration sites in the source. `cleanup` lists declared packages that are never imported, and duplicate packages doing the same job. `group` groups targets by shared entry point, so one fix closes many findings. `owner` reports CODEOWNERS and top git authors for a target and its entry point. `recheck` re-tests accepted risks against current code and alerts when an acceptance no longer holds. `check --prompt` prints a fix prompt for a coding agent.
 
 `check` also reports the entry auth level of the path: `admin`, `authenticated`, or `no auth signal` (no decorator, permission class or dependency was found; global middleware is not seen, so this is not proof a route is public).
 
