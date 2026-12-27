@@ -16,6 +16,7 @@ from pathfromhttp.recall import recall, render_recall_text
 from pathfromhttp.cleanup import cleanup, render_cleanup_text
 from pathfromhttp.handoff import render_handoff_prompt
 from pathfromhttp.groups import group_targets, render_groups_text
+from pathfromhttp.owner import owner, render_owner_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -71,6 +72,10 @@ def main(argv=None):
     gr.add_argument("repo")
     gr.add_argument("targets")
     gr.add_argument("--json", action="store_true")
+    ow = sub.add_parser("owner", help="who owns a reachable target")
+    ow.add_argument("repo")
+    ow.add_argument("--target", required=True)
+    ow.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -143,6 +148,14 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "owner":
+        try:
+            result = owner(root, args.target)
+        except TargetError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 3
+        print(json.dumps(result, indent=2) if args.json else render_owner_text(result))
+        return 0
     if args.cmd == "group":
         result = group_targets(root, args.targets)
         print(json.dumps(result, indent=2) if args.json else render_groups_text(result))
