@@ -13,6 +13,7 @@ from pathfromhttp.bench import run_bench, render_bench_text
 from pathfromhttp.guard import guard, render_guard_text
 from pathfromhttp.deps import deps, render_deps_text
 from pathfromhttp.recall import recall, render_recall_text
+from pathfromhttp.cleanup import cleanup, render_cleanup_text
 
 EXIT_CODES = {"NOT_REACHABLE": 0, "REACHABLE": 1, "LIKELY_REACHABLE": 1, "UNKNOWN": 2}
 
@@ -60,6 +61,9 @@ def main(argv=None):
     rc = sub.add_parser("recall", help="entry-point coverage vs registration sites")
     rc.add_argument("repo")
     rc.add_argument("--json", action="store_true")
+    cl = sub.add_parser("cleanup", help="declared packages never imported, and duplicates")
+    cl.add_argument("repo")
+    cl.add_argument("--json", action="store_true")
 
     # New reach subcommands
     reach = sub.add_parser("reach", help="Git-history-aware analysis")
@@ -132,6 +136,10 @@ def main(argv=None):
             return 1 if has_reachable else 0
         return 0
 
+    if args.cmd == "cleanup":
+        result = cleanup(root)
+        print(json.dumps(result, indent=2) if args.json else render_cleanup_text(result))
+        return 0
     if args.cmd == "recall":
         result = recall(root)
         print(json.dumps(result, indent=2) if args.json else render_recall_text(result))
