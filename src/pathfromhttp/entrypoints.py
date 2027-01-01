@@ -248,10 +248,12 @@ def entry_points_in_file(tree, mod, class_index=None):
                 if m.name in CLASS_METHOD_ATTRS:
                     found.add(f"{mod}.{cls_name}.{m.name}")
     for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "add_url_rule"
+        if isinstance(node, ast.Call) and (
+            (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_url_rule"
+            )
+            or any(kw.arg == "view_func" for kw in node.keywords)
         ):
             vf = _view_func_name(node)
             if vf:
@@ -402,11 +404,32 @@ def _django_entries(tree, mod, class_index):
                 if isinstance(t, ast.Name):
                     routers.add(t.id)
     found = set()
+    self_attr_classes = {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Call)
+            and _factory_name(node.value) in ("get_class", "get_model", "import_string")
+            and len(node.value.args) >= 2
+            and all(isinstance(a, ast.Constant) and isinstance(a.value, str)
+                    for a in node.value.args[:2])
+        ):
+            mod_part, cls_name = node.value.args[0].value, node.value.args[1].value
+            suffix = f".{mod_part}.{cls_name}"
+            matches = [q for q in class_index if q.endswith(suffix)]
+            if len(matches) == 1:
+                for t in node.targets:
+                    if isinstance(t, ast.Attribute):
+                        self_attr_classes[t.attr] = matches[0]
 
     def add_view(node):
         if isinstance(node, ast.Call):
             if isinstance(node.func, ast.Attribute) and node.func.attr == "as_view":
-                qual = _resolve_expr(node.func.value, imports, mod)
+                qual = None
+                if isinstance(node.func.value, ast.Attribute):
+                    qual = self_attr_classes.get(node.func.value.attr)
+                if not qual:
+                    qual = _resolve_expr(node.func.value, imports, mod)
                 if qual:
                     found.update(_view_method_entries(qual, class_index))
             elif node.args:
